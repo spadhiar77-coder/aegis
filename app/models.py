@@ -104,9 +104,9 @@ class IncidentEvent(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     incident_id: Mapped[int] = mapped_column(ForeignKey("incidents.id", ondelete="CASCADE"), index=True)
-    # created | confirmed_fraud | dismissed | reopened | note
+    # created | confirmed_fraud | dismissed | reopened | note | ai_summary
     event_type: Mapped[str] = mapped_column(String(32))
-    actor: Mapped[str] = mapped_column(String(64))  # "system" or "analyst:<name>"
+    actor: Mapped[str] = mapped_column(String(64))  # "system", "analyst:<name>" or "ai:<model>"
     detail: Mapped[dict] = mapped_column(JSON, default=dict)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 

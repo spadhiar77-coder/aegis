@@ -93,6 +93,7 @@
 
     <div><h3>Risk score</h3>{{ meter(case.meter) }}</div>
     {% if t.risk_reasons %}<div><h3>{% if inc %}Why it was flagged{% else %}Strongest signals{% endif %}</h3>{{ reasons(t.risk_reasons) }}</div>{% endif %}
+    {% if inc %}{% include "_ai.html" %}{% endif %}
     {% if case.chart %}{{ chart(case.chart) }}{% endif %}
     <p class="note">Loop 1 rules would have scored this {{ score(case.rules_view.score) }} ({{ 'flag' if case.rules_view.flagged else 'pass' }}{% if case.rules_view.hits %}: {{ case.rules_view.hits|map(attribute='rule')|join(', ') }}{% endif %}).</p>
 
@@ -125,9 +126,10 @@
 
     <div><h3>Audit trail</h3><ol class="audit">
       {% for e in inc.events %}
-      <li class="{{ 'analyst' if e.actor != 'system' else '' }}"><time>{{ when(e.created_at, true) }} UTC</time>
+      <li class="{{ 'ai' if e.actor.startswith('ai:') else 'analyst' if e.actor != 'system' else '' }}"><time>{{ when(e.created_at, true) }} UTC</time>
         {{ EVENT_LABEL.get(e.event_type, e.event_type) }} by <b>{{ e.actor.split(':', 1)[1] if ':' in e.actor else e.actor }}</b>
         {% if e.event_type == 'created' %}: {{ e.detail.get('detector', '') }} {{ e.detail.get('model_version', '') }}, score {{ score(e.detail.get('score', 0)) }} ≥ threshold {{ '%.3f' % e.detail.get('threshold', 0) }}{% endif %}
+        {% if e.event_type == 'ai_summary' %} for {{ e.detail.get('requested_by', 'unknown') }}{% endif %}
         {% if e.detail.get('note') %}<span class="quote">{{ e.detail.note }}</span>{% endif %}</li>
       {% endfor %}
     </ol></div>
