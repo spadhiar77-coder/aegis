@@ -18,8 +18,8 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(
     title="Aegis",
-    version="0.3.0",
-    summary="Fintech risk & operations API (Loop 3: web app and analyst workflow)",
+    version="0.4.0",
+    summary="Fintech risk & operations API (Loop 4: AI investigator)",
     lifespan=lifespan,
 )
 

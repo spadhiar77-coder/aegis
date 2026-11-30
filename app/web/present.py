@@ -64,6 +64,7 @@ EVENT_LABEL = {
     "dismissed": "Dismissed as genuine",
     "reopened": "Reopened",
     "note": "Added a note",
+    "ai_summary": "AI summary drafted",
 }
 
 COUNTRIES = ["GB", "IE", "FR", "DE", "US", "ES", "IT", "PT", "NL", "GR", "RO", "NG", "BR", "RU", "VN"]

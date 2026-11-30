@@ -310,3 +310,14 @@ a.inc { text-decoration: none; color: inherit; }
 @media (max-width: 900px) {
   .console.has-case .case { order: -1; }
 }
+
+/* ---------------------------------------------------------------- AI investigator (Loop 4) */
+.ai { padding: 16px 18px; border-radius: 8px; background: var(--bg); border: 1px solid var(--line); display: flex; flex-direction: column; gap: 10px; }
+.ai-head { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
+.ai-pill { background: var(--accent-soft); color: var(--accent); }
+.ai-headline { font-weight: 600; font-size: 1.05rem; }
+.ai h4 { margin: 4px 0 0; font-size: .72rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); font-weight: 600; }
+.ai ul, .ai ol { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; }
+.ai code { font: .74rem var(--mono); color: var(--muted); }
+.ai .flash { margin: 0; }
+.audit li.ai::before { border-color: var(--focus); }

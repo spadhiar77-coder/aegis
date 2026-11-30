@@ -15,7 +15,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from urllib.parse import quote, unquote, urlencode
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 from markupsafe import Markup
@@ -23,7 +23,7 @@ from pydantic import ValidationError
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
-from app import config, demo, detection, rules
+from app import config, demo, detection, investigator, rules
 from app.db import get_session
 from app.models import Incident, Transaction, incident_transactions
 from app.schemas import TransactionIn
@@ -35,7 +35,7 @@ templates = Jinja2Templates(directory=str(HERE / "templates"))
 templates.env.globals.update(
     gbp=P.gbp, score=P.score, when=P.when, pct=P.pct, short_device=P.short_device,
     SCENARIO=P.SCENARIO, STATUS_LABEL=P.STATUS_LABEL, EVENT_LABEL=P.EVENT_LABEL,
-    DETECTOR_NAME=P.DETECTOR_NAME, CSS=Markup((HERE / "static" / "aegis.css").read_text()),
+    DETECTOR_NAME=P.DETECTOR_NAME, PATTERN_LABEL=investigator.PATTERN_LABEL, CSS=Markup((HERE / "static" / "aegis.css").read_text()),
 )
 
 router = APIRouter(include_in_schema=False)
@@ -130,6 +130,9 @@ def _case(session: Session, txn: Transaction, incident: Incident | None, key: bo
         "has_established": bool(established),
         "label": demo.label(txn.transaction_id) if key else None,
         "user_test": txn.transaction_id.startswith("web_"),
+        "ai": investigator.latest_summary(incident) if incident else None,
+        "ai_enabled": investigator.is_configured(),
+        "ai_model": config.ai_model(),
     }
 
 
@@ -216,6 +219,29 @@ async def decide(incident_id: int, request: Request, session: Session = Depends(
         return redirect(back, str(e) + ".")
     done = {"confirm": "Confirmed as fraud", "dismiss": "Dismissed as genuine", "reopen": "Reopened", "note": "Note added"}[action]
     response = redirect(back, f"Incident #{incident_id}: {done.lower()}.")
+    response.set_cookie(ANALYST_COOKIE, quote(analyst[:48]), max_age=60 * 60 * 24 * 180, httponly=True, samesite="lax")
+    return response
+
+
+@router.post("/incidents/{incident_id}/summary")
+def draft_ai_summary(incident_id: int, request: Request, analyst: str = Form(""), status: str = Form("open"),
+                     key: str = Form(""), session: Session = Depends(get_session)):
+    # A plain (not async) handler: FastAPI runs it in a worker thread, so the
+    # call to the Claude API doesn't hold up other requests while it waits.
+    incident = session.scalar(
+        select(Incident).where(Incident.id == incident_id).options(selectinload(Incident.events), selectinload(Incident.transactions))
+    )
+    if incident is None:
+        raise HTTPException(status_code=404, detail="Incident not found")
+    back = queue_url(status, key == "1", f"/incidents/{incident_id}")
+    analyst = analyst.strip() or unquote(request.cookies.get(ANALYST_COOKIE, "")).strip()
+    if not analyst:
+        return redirect(back, "Enter your name before asking for an AI summary.")
+    try:
+        investigator.summarise_incident(session, incident, analyst)
+    except (investigator.InvestigatorUnavailable, investigator.InvestigatorError) as e:
+        return redirect(back, str(e))
+    response = redirect(back, f"Claude drafted a summary for incident #{incident_id}. Check it against the evidence before relying on it.")
     response.set_cookie(ANALYST_COOKIE, quote(analyst[:48]), max_age=60 * 60 * 24 * 180, httponly=True, samesite="lax")
     return response
 

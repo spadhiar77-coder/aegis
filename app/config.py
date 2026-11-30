@@ -8,6 +8,10 @@ locally, in Docker and in tests without edits.
                      load simulated data, advance the feed, answer key.
                      "0" hides them; use that wherever real data lives,
                      because "Restart demo" deletes every row.
+    ANTHROPIC_API_KEY    turns on the AI investigator (Loop 4). Unset: off.
+    AEGIS_AI_MODEL       Claude model for case summaries (default claude-haiku-5-5)
+    AEGIS_AI_DAILY_LIMIT most summaries drafted per 24 hours (default 200),
+                         a guard against runaway bills on a public demo
 """
 
 import os
@@ -35,3 +39,19 @@ def get_detector_name() -> str:
     if name not in DETECTORS:
         raise ValueError(f"AEGIS_DETECTOR must be one of {DETECTORS}, got {name!r}")
     return name
+
+
+def anthropic_api_key() -> str | None:
+    key = os.environ.get("ANTHROPIC_API_KEY", "").strip()
+    return key or None
+
+
+def ai_model() -> str:
+    return os.environ.get("AEGIS_AI_MODEL", "").strip() or "claude-haiku-5-5"
+
+
+def ai_daily_limit() -> int:
+    try:
+        return max(0, int(os.environ.get("AEGIS_AI_DAILY_LIMIT", "200")))
+    except ValueError:
+        return 200

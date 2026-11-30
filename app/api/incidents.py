@@ -6,7 +6,8 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.db import get_session
 from app.models import Incident
-from app.schemas import IncidentAction, IncidentDetail, IncidentList, IncidentSummary, Severity
+from app import investigator
+from app.schemas import AISummaryOut, SummaryRequest, IncidentAction, IncidentDetail, IncidentList, IncidentSummary, Severity
 from app.services import InvalidDecisionError, record_decision
 
 router = APIRouter(prefix="/v1/incidents", tags=["incidents"])
@@ -73,3 +74,29 @@ def act_on_incident(incident_id: int, body: IncidentAction, session: Session = D
     except InvalidDecisionError as e:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(e)) from None
     return IncidentDetail.model_validate(load_incident(session, incident_id))
+
+
+@router.post(
+    "/{incident_id}/summary",
+    response_model=AISummaryOut,
+    responses={
+        404: {"description": "Not found"},
+        429: {"description": "Too soon after the last draft, or daily limit reached"},
+        502: {"description": "The Claude API failed or returned an unusable draft"},
+        503: {"description": "AI investigator switched off (no ANTHROPIC_API_KEY)"},
+    },
+)
+def summarise(incident_id: int, body: SummaryRequest, session: Session = Depends(get_session)) -> AISummaryOut:
+    """Ask Claude to draft a case summary. It is stored in the audit trail; it never changes the incident."""
+    incident = load_incident(session, incident_id)
+    if incident is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Incident not found")
+    try:
+        event = investigator.summarise_incident(session, incident, body.analyst)
+    except investigator.InvestigatorLimited as e:
+        raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail=str(e)) from None
+    except investigator.InvestigatorUnavailable as e:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(e)) from None
+    except investigator.InvestigatorError as e:
+        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=str(e)) from None
+    return AISummaryOut(incident_id=incident_id, created_at=event.created_at, **event.detail)

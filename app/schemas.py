@@ -48,6 +48,14 @@ class IncidentAction(BaseModel):
     note: str | None = Field(default=None, max_length=2000)
 
 
+class SummaryRequest(BaseModel):
+    """Body of POST /v1/incidents/{id}/summary."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    analyst: str = Field(min_length=1, max_length=48, examples=["s.padhiar"])
+
+
 # --------------------------------------------------------------- responses
 
 
@@ -122,3 +130,16 @@ class IncidentList(BaseModel):
     total: int
     limit: int
     offset: int
+
+
+class AISummaryOut(BaseModel):
+    """An AI-drafted case summary, as stored in the audit trail."""
+
+    incident_id: int
+    model: str
+    requested_by: str
+    created_at: datetime
+    summary: dict
+    unverified_figures: list[str]
+    usage: dict
+    estimated_cost_usd: float | None

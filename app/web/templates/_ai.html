@@ -1,0 +1,23 @@
+<section class="ai" aria-labelledby="ai-title">
+  <div class="ai-head"><h3 id="ai-title">AI investigator</h3>{% if case.ai %}<span class="pill ai-pill">AI draft</span>{% endif %}</div>
+  {% if case.ai %}{% set d = case.ai.detail %}{% set s = d.summary %}
+  <p class="ai-headline">{{ s.headline }}</p>
+  <p>{{ s.what_happened }}</p>
+  <dl class="facts"><div><dt>Possible pattern</dt><dd>{{ PATTERN_LABEL.get(s.likely_pattern, s.likely_pattern) }}</dd></div><div><dt>Confidence</dt><dd>{{ s.confidence }}</dd></div></dl>
+  {% if s.signals %}<h4>Signals</h4><ul>{% for x in s.signals %}<li>{{ x.interpretation }} <code>{{ x.signal }}</code></li>{% endfor %}</ul>{% endif %}
+  {% if s.points_against_fraud %}<h4>Points against fraud</h4><ul>{% for x in s.points_against_fraud %}<li>{{ x }}</li>{% endfor %}</ul>{% endif %}
+  {% if s.suggested_checks %}<h4>Suggested checks</h4><ol>{% for x in s.suggested_checks %}<li>{{ x }}</li>{% endfor %}</ol>{% endif %}
+  {% if d.unverified_figures %}<p class="flash error">Check these figures: the draft mentions {{ d.unverified_figures|join(', ') }}, which don't match any amount in the case data.</p>{% endif %}
+  <p class="note">Drafted by {{ d.model }} for {{ d.requested_by }}, {{ when(case.ai.created_at, true) }} UTC · {{ d.usage.input_tokens + d.usage.output_tokens }} tokens{% if d.estimated_cost_usd is not none %} (about ${{ '%.4f' % d.estimated_cost_usd }}){% endif %}. This is an AI draft: check it against the evidence on this page. The analyst makes the decision.</p>
+  {% endif %}
+  {% if case.ai_enabled %}
+  <form class="actions" method="post" action="/incidents/{{ inc.id }}/summary">
+    <input type="hidden" name="status" value="{{ status }}">{% if key %}<input type="hidden" name="key" value="1">{% endif %}
+    {% if analyst %}<input type="hidden" name="analyst" value="{{ analyst }}">{% else %}<div class="field"><label for="ai-analyst">Your name</label><input id="ai-analyst" name="analyst" maxlength="48" autocomplete="name" required></div>{% endif %}
+    <button class="btn" type="submit">{{ 'Redraft summary' if case.ai else 'Draft a summary with Claude' }}</button>
+    <span class="note">Sends this case's evidence to {{ case.ai_model }}. Takes a few seconds.</span>
+  </form>
+  {% elif not case.ai %}
+  <p class="note">Switched off on this server. Set <code>ANTHROPIC_API_KEY</code> to let Claude draft a summary of each case for the analyst.</p>
+  {% endif %}
+</section>
